@@ -23,7 +23,7 @@ build-all:
 
 ## test: run unit tests
 test:
-	go test ./...
+	go test ./test/...
 
 ## vet: run go vet
 vet:

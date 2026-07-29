@@ -120,10 +120,12 @@ listed in its own "BREAKING CHANGES" section at the top.
 
 ```
 Makefile                       build/test/vet/clean targets, outputs to build/
-cmd/gitloglore/main.go       CLI flag parsing & orchestration
+cmd/gitloglore/main.go       CLI entrypoint
+internal/cli/                  CLI orchestration and flag parsing
 internal/convcommit/          Conventional Commits header/footer parser
 internal/gitlog/               git log/tag/remote extraction (shells out to git)
 internal/changelog/            Markdown rendering, grouped by type
+test/                          Test suites
 ```
 
 ## Tests

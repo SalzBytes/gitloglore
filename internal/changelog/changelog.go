@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/SalzBytes/gitloglore/internal/gitlog"
+
 )
 
 // Options controls how the markdown is rendered.
@@ -81,28 +82,60 @@ func Generate(commits []gitlog.Commit, o Options) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "## %s (%s)\n\n", title, time.Now().Format("2006-01-02"))
 
+	writeBreaking(&b, commits, o)
+
+	byType, other, typeOrder := groupCommits(commits)
+
+	// Emit configured types first, in configured order, then any leftover
+	// types not present in GroupOrder, in first-seen order.
+	emitted := map[string]bool{}
+	for _, typ := range o.GroupOrder {
+		if group, ok := byType[typ]; ok {
+			writeSection(&b, label(typ), group, o)
+			emitted[typ] = true
+		}
+	}
+	for _, typ := range typeOrder {
+		if emitted[typ] {
+			continue
+		}
+		writeSection(&b, label(typ), byType[typ], o)
+	}
+
+	if len(other) > 0 {
+		writeSection(&b, "Other Changes", other, o)
+	}
+
+	return strings.TrimRight(b.String(), "\n") + "\n"
+}
+
+func writeBreaking(b *strings.Builder, commits []gitlog.Commit, o Options) {
 	var breaking []gitlog.Commit
 	for _, c := range commits {
 		if c.Breaking {
 			breaking = append(breaking, c)
 		}
 	}
-	if len(breaking) > 0 {
-		b.WriteString("### BREAKING CHANGES\n\n")
-		for _, c := range breaking {
-			desc := c.BreakingDescription
-			if desc == "" {
-				desc = c.Subject
-			}
-			fmt.Fprintf(&b, "- %s (%s)\n", desc, commitLink(c, o))
-		}
-		b.WriteString("\n")
+	if len(breaking) == 0 {
+		return
 	}
 
+	b.WriteString("### BREAKING CHANGES\n\n")
+	for _, c := range breaking {
+		desc := c.BreakingDescription
+		if desc == "" {
+			desc = c.Subject
+		}
+		fmt.Fprintf(b, "- %s (%s)\n", desc, commitLink(c, o))
+	}
+	b.WriteString("\n")
+}
+
+func groupCommits(commits []gitlog.Commit) (map[string][]gitlog.Commit, []gitlog.Commit, []string) {
 	byType := map[string][]gitlog.Commit{}
 	var other []gitlog.Commit
+	var typeOrder []string
 	seen := map[string]bool{}
-	var order []string
 
 	for _, c := range commits {
 		if c.Type == "" {
@@ -111,46 +144,19 @@ func Generate(commits []gitlog.Commit, o Options) string {
 		}
 		if !seen[c.Type] {
 			seen[c.Type] = true
-			order = append(order, c.Type)
+			typeOrder = append(typeOrder, c.Type)
 		}
 		byType[c.Type] = append(byType[c.Type], c)
 	}
 
-	// Emit configured types first, in configured order, then any leftover
-	// types not present in GroupOrder, in first-seen order.
-	emitted := map[string]bool{}
-	for _, typ := range o.GroupOrder {
-		if group, ok := byType[typ]; ok {
-			fmt.Fprintf(&b, "### %s\n\n", label(typ))
-			for _, c := range group {
-				b.WriteString(formatEntry(c, o))
-				b.WriteString("\n")
-			}
-			b.WriteString("\n")
-			emitted[typ] = true
-		}
-	}
-	for _, typ := range order {
-		if emitted[typ] {
-			continue
-		}
-		group := byType[typ]
-		fmt.Fprintf(&b, "### %s\n\n", label(typ))
-		for _, c := range group {
-			b.WriteString(formatEntry(c, o))
-			b.WriteString("\n")
-		}
+	return byType, other, typeOrder
+}
+
+func writeSection(b *strings.Builder, title string, group []gitlog.Commit, o Options) {
+	fmt.Fprintf(b, "### %s\n\n", title)
+	for _, c := range group {
+		b.WriteString(formatEntry(c, o))
 		b.WriteString("\n")
 	}
-
-	if len(other) > 0 {
-		b.WriteString("### Other Changes\n\n")
-		for _, c := range other {
-			b.WriteString(formatEntry(c, o))
-			b.WriteString("\n")
-		}
-		b.WriteString("\n")
-	}
-
-	return strings.TrimRight(b.String(), "\n") + "\n"
+	b.WriteString("\n")
 }
