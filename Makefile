@@ -9,8 +9,14 @@ all: build
 ## build: compile a binary for the current OS/arch into build/
 build:
 	@mkdir -p $(BUILD_DIR)
+ifeq ($(OS),Windows_NT)
+	go build -o $(BUILD_DIR)/$(BINARY) $(CMD)
+	go build -o $(BUILD_DIR)/$(BINARY).exe $(CMD)
+	@echo "built $(BUILD_DIR)/$(BINARY) and $(BUILD_DIR)/$(BINARY).exe"
+else
 	go build -o $(BUILD_DIR)/$(BINARY) $(CMD)
 	@echo "built $(BUILD_DIR)/$(BINARY)"
+endif
 
 ## build-all: cross-compile release binaries for macOS/Linux/Windows into build/
 build-all:
